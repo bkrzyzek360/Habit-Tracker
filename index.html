@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Habit Tracker</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+  /* ================================
+   GLOBAL RESET & BASE
+================================ */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+body {
+    background: radial-gradient(circle at center, #0a0f1f 0%, #05070d 100%);
+    color: #d8eaff;
+    overflow-x: hidden; /* tylko poziome blokujemy */
+    overflow-y: auto;   /* pionowe przewijanie działa */
+}
+
+/* ================================
+   ORBITA — ELIPTYCZNA
+================================ */
+#orbit-container {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* Widgety orbitujące */
+.widget {
+    position: absolute;
+    font-size: 48px;
+    opacity: 0.55;
+    color: #4dfcff;
+    filter: drop-shadow(0 0 10px #4dfcff);
+    transition: opacity 0.3s ease;
+}
+
+/* ================================
+   GŁÓWNA APLIKACJA
+================================ */
+.app {
+    position: relative;
+    z-index: 10;
+    max-width: 700px;
+    margin: 40px auto;
+    padding: 20px;
+}
+
+/* ================================
+   NAGŁÓWEK
+================================ */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+}
+
+.header h1 {
+    font-size: 32px;
+    color: #7afcff;
+    text-shadow: 0 0 12px #00eaff;
+    margin-left: 25px; /* przesunięcie w prawo */
+}
+
+
+/* ================================
+   PRZYCISKI — NEON OUTLINE
+================================ */
+button {
+    background: rgba(0, 0, 0, 0.4);
+    border: 2px solid #00eaff;
+    color: #d8faff;
+    padding: 8px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: 0.25s ease;
+    text-shadow: 0 0 6px #00eaff;
+}
+
+button:hover {
+    box-shadow: 0 0 12px #00eaff;
+    transform: translateY(-2px);
+}
+
+/* ================================
+   INPUT
+================================ */
+.add-task input {
+    flex: 1;
+    padding: 10px;
+    border-radius: 10px;
+    border: 2px solid #00eaff;
+    background: rgba(0, 0, 0, 0.35);
+    color: #d8faff;
+    outline: none;
+}
+
+/* ================================
+   TASKI — KAPSULY SCI-FI
+================================ */
+.task {
+    background: rgba(255, 255, 255, 0.05);
+    border: 2px solid #00eaff;
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 0 12px rgba(0, 234, 255, 0.25);
+}
+
+.task.done {
+    opacity: 0.45;
+    text-decoration: line-through;
+    border-color: #0088aa;
+}
+
+/* Animacja pojawiania */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ================================
+   STATYSTYKI — GLASSMORPHISM
+================================ */
+.stats-panel,
+.goals-panel,
+.modal-content {
+    background: rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(0, 234, 255, 0.4);
+    box-shadow: 0 0 20px rgba(0, 234, 255, 0.25);
+    border-radius: 16px;
+}
+
+.stats-box {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(0, 234, 255, 0.3);
+    padding: 12px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+}
+body {
+    cursor: url("kolko.png"), auto;
+}
+/* === PANEL STATYSTYK (BIZ3) === */
+.stats-panel{
+    position:fixed;
+    top:0;
+    right:-100%;
+    width:100%;
+    max-width:420px;
+    height:100vh;
+    background:rgba(0,0,0,0.75);
+    backdrop-filter:blur(12px);
+    color:white;
+    padding:20px;
+    transition:right 0.35s ease;
+    z-index:9999;
+    overflow-y:auto;
+}
+.stats-panel.open{ right:0; }
+
+.stats-box{
+    background:rgba(255,255,255,0.1);
+    padding:14px 16px;
+    border-radius:12px;
+    margin-bottom:12px;
+    font-size:16px;
+    backdrop-filter:blur(6px);
+    border:1px solid rgba(255,255,255,0.15);
+}
+
+.chart-container{
+    display:flex;
+    gap:10px;
+    align-items:flex-end;
+    height:160px;
+    padding:10px 0 24px;
+}
+
+.chart-bar{
+    flex:1;
+    border-radius:6px 6px 0 0;
+    height:0;
+    transition:height 0.8s ease, background 0.4s ease;
+    position:relative;
+}
+.chart-bar span{
+    position:absolute;
+    bottom:-28px;
+    left:50%;
+    transform:translateX(-50%);
+    font-size:11px;
+    opacity:0.7;
+}
+.chart-bar.pulse{
+    animation:pulseBar 1.4s ease-in-out infinite;
+}
+@keyframes pulseBar{
+    0%{transform:scale(1);box-shadow:0 0 0 rgba(255,255,255,0);}
+    50%{transform:scale(1.05);box-shadow:0 0 18px rgba(255,255,255,0.35);}
+    100%{transform:scale(1);box-shadow:0 0 0 rgba(255,255,255,0);}
+}
+
+/* === PANEL CELÓW (BIZ3) === */
+.goals-panel{
+    position:fixed;
+    top:0;
+    left:-100%;
+    width:100%;
+    max-width:420px;
+    height:100vh;
+    background:rgba(0,0,0,0.8);
+    backdrop-filter:blur(12px);
+    color:white;
+    padding:20px;
+    transition:left 0.35s ease;
+    z-index:9999;
+    overflow-y:auto;
+}
+.goals-panel.open{ left:0; }
+
+.goal-card{
+    background:rgba(255,255,255,0.08);
+    border-radius:14px;
+    padding:12px 14px;
+    margin-bottom:14px;
+    border:1px solid rgba(255,255,255,0.18);
+    transition:transform 0.2s, box-shadow 0.2s, opacity 0.4s ease, border-color 0.4s ease;
+}
+.header .right button:last-child {
+    margin-top: 6px;
+}
+
+.goal-card:hover{
+    transform:translateY(-2px);
+    box-shadow:0 6px 16px rgba(0,0,0,0.4);
+}
+.goal-card.completed{
+    opacity:0.6;
+    transform:scale(0.97);
+    border-color:gold;
+    box-shadow:0 0 18px rgba(255,215,0,0.4);
+}
+@keyframes goalFlash{
+    0%{box-shadow:0 0 0 rgba(255,215,0,0);}
+    50%{box-shadow:0 0 25px rgba(255,215,0,0.9);}
+    100%{box-shadow:0 0 0 rgba(255,215,0,0);}
+}
+.goal-card.flash{
+    animation:goalFlash 0.8s ease;
+}
+
+.goal-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    margin-bottom:6px;
+}
+.goal-title{
+    font-weight:bold;
+    font-size:16px;
+}
+.goal-emoji{
+    font-size:20px;
+    margin-right:6px;
+}
+.goal-reward{
+    font-size:13px;
+    opacity:0.8;
+}
+
+.goal-progress-bar{
+    width:100%;
+    height:10px;
+    border-radius:999px;
+    background:rgba(255,255,255,0.12);
+    overflow:hidden;
+    margin:6px 0 8px;
+}
+.goal-progress-fill{
+    height:100%;
+    width:0;
+    border-radius:999px;
+    background:linear-gradient(90deg,#4facfe,#00f2fe);
+    transition:width 0.6s ease-in-out;
+}
+.goal-progress-text{
+    font-size:12px;
+    opacity:0.8;
+}
+
+.subgoals{
+    margin-top:8px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+}
+.subgoal-tile{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:6px 8px;
+    border-radius:10px;
+    font-size:14px;
+    cursor:pointer;
+    transition:transform 0.15s, box-shadow 0.15s, background 0.2s, border-color 0.2s;
+    border:1px solid rgba(255,255,255,0.18);
+    background:rgba(255,255,255,0.06);
+}
+.subgoal-left{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+.subgoal-text.done{
+    text-decoration:line-through;
+    opacity:0.6;
+}
+.subgoal-check{
+    font-size:16px;
+}
+.subgoal-tile:hover{
+    transform:translateY(-1px);
+    box-shadow:0 3px 10px rgba(0,0,0,0.4);
+}
+.subgoal-tile.disabled{
+    pointer-events:none;
+    opacity:0.4;
+}
+
+.subgoal-add{
+    margin-top:8px;
+    display:flex;
+    gap:6px;
+}
+.subgoal-add input{
+    flex:1;
+    padding:6px 8px;
+    border-radius:10px;
+    border:none;
+    outline:none;
+    font-size:13px;
+}
+.subgoal-add button{
+    padding:6px 10px;
+    font-size:13px;
+}
+
+.goal-actions{
+    display:flex;
+    justify-content:flex-end;
+    margin-top:6px;
+}
+.goal-actions button{
+    background:rgba(255,80,80,0.2);
+    font-size:12px;
+    padding:4px 8px;
+}
+
+/* ================================
+   SKLEP
+================================ */
+.shop-items {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 20px;
+    width: 100%;
+}
+
+.modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 30;
+}
+
+.modal-content {
+    padding: 20px;
+    width: 90%;
+    max-width: 500px;
+}
+
+/* ================================
+   WYKRES
+================================ */
+.chart-container {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    height: 160px;
+}
+.shop-item h3 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+}
+
+
+.chart-bar {
+    flex: 1;
+    background: linear-gradient(180deg, #00eaff, #007788);
+    border-radius: 6px 6px 0 0;
+    height: 0;
+    transition: height 0.8s ease;
+}
+
+/* ================================
+   ORBITA — ANIMACJA
+================================ */
+@keyframes orbit {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* Mini‑orbity widgetów */
+@keyframes microOrbit {
+    0% { transform: translate(-6px, -4px); }
+    50% { transform: translate(6px, 4px); }
+    100% { transform: translate(-6px, -4px); }
+}
+
+.widget {
+    animation: microOrbit 6s ease-in-out infinite alternate;
+}
+
+.shop-item {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid #00eaff;
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 0 12px rgba(0, 234, 255, 0.25);
+    transition: 0.25s ease;
+
+    /* Równe wysokości */
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 200px; /* możesz zmienić na 190 lub 210 */
+}
+
+.shop-item button {
+    margin-top: auto;
+}
+
+.modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+    overflow-y: auto; 
+    padding: 40px 0;  
+}
+.light-theme {
+    background: radial-gradient(circle at center, #ffffff 0%, #dfe7ff 100%);
+    color: #000;
+}
+
+.light-theme .task,
+.light-theme .stats-panel,
+.light-theme .goals-panel,
+.light-theme .modal-content {
+    background: rgba(255,255,255,0.7);
+    border-color: #0077ff;
+    color: #000;
+}
+
+.light-theme button {
+    border-color: #0077ff;
+    color: #003366;
+}
+.dark-theme {
+    background: radial-gradient(circle at center, #0a0f1f 0%, #05070d 100%);
+    color: #d8eaff;
+}
+.pastel-theme {
+    background: linear-gradient(135deg, #ffe6f7, #e0f7ff);
+    color: #333;
+}
+
+.pastel-theme .task,
+.pastel-theme .stats-panel,
+.pastel-theme .goals-panel,
+.pastel-theme .modal-content {
+    background: rgba(255,255,255,0.6);
+    border-color: #ff9ad6;
+}
+
+.pastel-theme button {
+    border-color: #ff9ad6;
+    color: #b3006b;
+}
+
+.neon-theme {
+    background: radial-gradient(circle at center, #000014 0%, #000000 100%);
+    color: #7afcff;
+}
+
+.neon-theme .task,
+.neon-theme .stats-panel,
+.neon-theme .goals-panel,
+.neon-theme .modal-content {
+    background: rgba(0, 255, 255, 0.08);
+    border-color: #00eaff;
+    box-shadow: 0 0 20px #00eaff55;
+}
+
+.neon-theme button {
+    border-color: #00eaff;
+    color: #7afcff;
+}
+.modal-content {
+    max-height: 90vh;      
+    overflow-y: auto;      
+    position: relative;
+}
+
+.shop-item:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 0 18px #00eaff;
+}
+
+.shop-item i {
+    font-size: 40px;
+    margin-bottom: 10px;
+    color: #7afcff;
+}
+
+.shop-item button {
+    margin-top: 10px;
+    width: 100%;
+}
+.dark-theme .widget {
+    color: #4dfcff;
+    filter: drop-shadow(0 0 10px #4dfcff);
+}
+.light-theme .widget {
+    color: #0055ff;
+    filter: drop-shadow(0 0 8px #66aaff);
+}
+.pastel-theme .widget {
+    color: #ff77c8;
+    filter: drop-shadow(0 0 8px #ffb3e6);
+}
+
+/* ============================================
+   NEON THEME — FIOLETOWY CYBERPUNK + MOCNY GLOW
+============================================ */
+.neon-theme {
+    background: radial-gradient(circle at center, #2a0055 0%, #0a0014 100%);
+    color: #e6c9ff;
+}
+
+/* Panele, taski, modale — mocny fioletowy glow */
+.neon-theme .task,
+.neon-theme .stats-panel,
+.neon-theme .goals-panel,
+.neon-theme .modal-content {
+    background: rgba(150, 0, 255, 0.15);
+    border-color: white;
+    box-shadow:
+        0 0 25px #c400ff88,
+        0 0 50px #c400ff44,
+        inset 0 0 20px #c400ff33;
+}
+
+/* Przyciski — neon fioletowy */
+.neon-theme button {
+    border-color: #c400ff;
+    color: #f3d9ff;
+    background: rgba(60, 0, 100, 0.4);
+    box-shadow: 0 0 12px #c400ff66;
+}
+
+.neon-theme button:hover {
+    box-shadow: 0 0 25px #c400ffaa;
+    transform: translateY(-2px);
+}
+
+/* Widgety — MEGA glow fioletowy */
+.neon-theme .widget {
+    color: #d400ff;
+    opacity: 0.95;
+    filter:
+        drop-shadow(0 0 12px #d400ff)
+        drop-shadow(0 0 25px #d400ff)
+        drop-shadow(0 0 45px #d400ff88)
+		drop-shadow(0 0 600px white);
+}
+
+/* Inputy */
+.neon-theme input {
+    background: rgba(60, 0, 100, 0.4);
+    border-color: #c400ff;
+    color: #f3d9ff;
+}
+/* LIGHT */
+.light-theme .header h1 {
+    color: #0044cc;
+    text-shadow: 0 0 10px #88aaff;
+}
+
+/* DARK (domyślny) */
+.dark-theme .header h1 {
+    color: #7afcff;
+    text-shadow: 0 0 12px #00eaff;
+}
+
+/* PASTEL */
+.pastel-theme .header h1 {
+    color: #ff77c8;
+    text-shadow: 0 0 12px #ffb3e6;
+}
+
+
+
+/* NEON — fioletowy */
+.neon-theme .header h1 {
+    color: #d400ff;
+    text-shadow: 0 0 20px #d400ff, 0 0 40px #a000ff;
+}
+/* LIGHT */
+.light-theme .add-task input {
+    background: #ffffffaa;
+    border-color: #0044cc;
+    color: #002266;
+}
+
+/* DARK */
+.dark-theme .add-task input {
+    background: rgba(0, 0, 0, 0.35);
+    border-color: #00eaff;
+    color: #d8faff;
+}
+
+/* PASTEL */
+.pastel-theme .add-task input {
+    background: #ffe6f7aa;
+    border-color: #ff77c8;
+    color: #b3006b;
+}
+/* NEON — fioletowy */
+.neon-theme .add-task input {
+    background: rgba(60, 0, 100, 0.4);
+    border-color: #c400ff;
+    color: #f3d9ff;
+    box-shadow: 0 0 12px #c400ff55;
+}
+.add-task {
+    display: flex;
+    gap: 10px;
+    width: 100%;          
+    margin-bottom: 20px;  /* żeby oddzielić od listy */
+}
+
+.add-task input {
+    flex: 1;              /* wypełnia całą szerokość */
+    padding: 12px;
+    border-radius: 12px;
+    border: 2px solid #00eaff;
+}
+/* === MOTYWY DLA PANELI (BIZ3 STYLE) === */
+
+/* LIGHT THEME */
+body.light-theme .stats-panel,
+body.light-theme .goals-panel {
+    background: rgba(255,255,255,0.7);
+    color: #000;
+    border-color: rgba(0,0,0,0.1);
+}
+
+body.light-theme .stats-box,
+body.light-theme .goal-card,
+body.light-theme .subgoal-tile {
+    background: rgba(0,0,0,0.05);
+    border-color: rgba(0,0,0,0.1);
+    color: #000;
+}
+
+/* PASTEL THEME */
+body.pastel-theme .stats-panel,
+body.pastel-theme .goals-panel {
+    background: rgba(255,255,255,0.6);
+    color: #333;
+    border-color: #ffafcc;
+}
+
+body.pastel-theme .stats-box,
+body.pastel-theme .goal-card,
+body.pastel-theme .subgoal-tile {
+    background: rgba(255,255,255,0.8);
+    border-color: #ffafcc;
+    color: #333;
+}
+
+/* NEON THEME */
+body.neon-theme .stats-panel,
+body.neon-theme .goals-panel {
+    background: rgba(0,255,80,0.08);
+    border-color: #39ff14;
+    color: #39ff14;
+    box-shadow: 0 0 20px #39ff1444;
+}
+
+body.neon-theme .stats-box,
+body.neon-theme .goal-card,
+body.neon-theme .subgoal-tile {
+    background: rgba(0,255,80,0.1);
+    border-color: #39ff14;
+    color: #39ff14;
+    box-shadow: 0 0 8px rgba(57,255,20,0.3);
+}
+
+}
+.coins-streak {
+    display: flex;
+    align-items: center;
+    gap: 28px; /* odstęp między monetami a streakiem */
+}
+
+.stat-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.stat-block .label {
+    font-size: 16px;
+    opacity: 0.85;
+}
+
+.stat-block .value {
+    font-size: 20px;
+    font-weight: bold;
+    margin-top: 4px;
+}
+
+#coinsCount, #streak {
+    font-size: 18px;
+    font-weight: 600;
+}
+body.fire-theme {
+    background: #8b1a00 !important; /* ciemny ognisty burgund */
+    color: #fff2e6;
+}
+
+/* Taski, panele, modale */
+body.fire-theme .task,
+body.fire-theme .stats-panel,
+body.fire-theme .goals-panel,
+body.fire-theme .modal-content {
+    background: rgba(255, 80, 0, 0.22);
+    border: 2px solid #ffb380;
+    color: #ffe0cc;
+    box-shadow: 0 0 12px rgba(255, 120, 0, 0.35);
+}
+
+/* Boxy */
+body.fire-theme .stats-box,
+body.fire-theme .goal-card,
+body.fire-theme .subgoal-tile {
+    background: rgba(255, 100, 0, 0.32);
+    border-color: #ffb380;
+    color: #ffe0cc;
+}
+
+/* Inputy */
+body.fire-theme .add-task input,
+body.fire-theme .subgoal-add input,
+body.fire-theme #goalTitle,
+body.fire-theme #goalEmoji,
+body.fire-theme #goalReward {
+    background: rgba(255, 100, 0, 0.32);
+    border: 2px solid #ffb380;
+    color: #ffe0cc;
+}
+
+/* Przyciski */
+body.fire-theme button {
+    border-color: #ffb380;
+    color: #ffe0cc;
+    background: rgba(0, 0, 0, 0.25);
+    text-shadow: 0 0 6px #ffae4d;
+}
+
+body.fire-theme button:hover {
+    box-shadow: 0 0 12px #ffae4d;
+    transform: translateY(-2px);
+}
+
+/* Nagłówek */
+body.fire-theme .header h1 {
+    color: #ffae4d;
+    text-shadow: 0 0 16px #ff6a00;
+}
+
+/* Widgety */
+body.fire-theme .widget {
+    color: #ffae4d;
+    opacity: 0.9;
+    filter: drop-shadow(0 0 12px #ff6a00);
+}
+</style>
+</head>
+
+<body>
+
+  <!-- ORBITA WOKÓŁ CAŁEGO EKRANU -->
+  <div id="orbit-container">
+    <!-- Widgety (pozycjonowane przez CSS + JS) -->
+    <i id="dog" class="widget fa-solid fa-dragon"></i>
+    <i id="cloud" class="widget fa-solid fa-cloud"></i>
+    <i id="moon" class="widget fa-solid fa-moon"></i>
+    <i id="star" class="widget fa-solid fa-star"></i>
+    <i id="robot" class="widget fa-solid fa-robot"></i>
+    <i id="crystal" class="widget fa-solid fa-gem"></i>
+    <i id="sword" class="widget fa-solid fa-fire"></i>
+    <i id="crown" class="widget fa-solid fa-crown"></i>
+    <i id="rocket" class="widget fa-solid fa-rocket"></i>	
+    <i id="heart" class="widget fa-solid fa-heart"></i>
+    <i id="ghost" class="widget fa-solid fa-ghost"></i>
+    <i id="sun" class="widget fa-solid fa-sun"></i>
+    <i id="music" class="widget fa-solid fa-music"></i>
+  </div>
+
+  <!-- GŁÓWNA APLIKACJA -->
+  <div class="app">
+
+    <div class="header">
+     <div class="left coins-streak">
+    <div class="stat-block">
+    <div class="icon">🪙</div>
+    <div class="value" id="coinsCount">0</div>
+    <div class="label">Monety</div>
+</div>
+
+<div class="stat-block">
+    <div class="icon">🔥</div>
+    <div class="value" id="streak">0</div>
+    <div class="label">Streak</div>
+</div>
+</div>
+
+
+
+      <h1>Habit Tracker</h1>
+
+      <div class="right">
+        <button onclick="openShop()">🛒 Sklep</button>
+        <button onclick="toggleGoals()">🎯 Cele</button>
+        <button onclick="toggleStats()">📊 Statystyki</button>
+        <button onclick="toggleTheme()">🌙 Motyw</button>
+        <button onclick="resetAll()">RESET</button>
+      </div>
+    </div>
+
+<div class="add-task">
+    <input id="taskInput" placeholder="Nowe zadanie...">
+
+    <input id="taskDate" type="date">
+    <input id="taskTime" type="time">
+
+    <button onclick="addTask()">Dodaj</button>
+</div>
+
+
+    <div id="taskList"></div>
+  </div>
+
+ <!-- PANEL STATYSTYK (BIZ3) -->
+<div class="stats-panel" id="statsPanel">
+    <div class="stats-content">
+        <button class="close-stats" onclick="toggleStats()">✖</button>
+        <h2>📊 Statystyki</h2>
+
+        <div class="stats-box" id="stats-today"></div>
+        <div class="stats-box" id="stats-week"></div>
+        <div class="stats-box" id="stats-month"></div>
+
+        <h3 style="margin-top:20px;">📅 Ostatnie 7 dni</h3>
+        <div class="stats-box">
+            <div class="chart-container" id="chart"></div>
+        </div>
+    </div>
+</div>
+
+<!-- PANEL CELÓW (BIZ3) -->
+<div class="goals-panel" id="goalsPanel">
+    <div class="goals-content">
+        <button class="close-goals" onclick="toggleGoals()">✖</button>
+        <h2>🎯 Cele długoterminowe</h2>
+
+        <div class="goal-add">
+            <input id="goalTitle" placeholder="Nazwa dużego celu...">
+            <input id="goalEmoji" placeholder="Emoji (np. 📘)" style="max-width:100px;">
+
+            <input id="goalReward" type="number" min="0" placeholder="Nagroda (monety)">
+			<input id="goalDeadline" type="date" min="" placeholder="Deadline">
+            <button onclick="addGoal()">Dodaj cel</button>
+        </div>
+
+        <div id="goalsList"></div>
+    </div>
+</div>
+
+  <!-- SKLEP -->
+  <div class="modal" id="shop">
+    <div class="modal-content">
+      <button onclick="closeShop()" style="float:right;">✖</button>
+      <h2>Sklep</h2>
+      <p id="shopCoinsInline">Twoje monety: 0</p>
+
+      <div class="shop-items" id="shopItems"></div>
+    </div>
+  </div>
+<script>
+// =========================
+// STAN APLIKACJI
+// =========================
+
+let coins = 0;
+let tasks = [];
+let owned = {};
+let history = {};
+let streak = 0;
+let lastDate = "";
+let goals = [];
+let currentTheme = "dark-theme";
+
+const THEMES = ["dark-theme", "light-theme", "pastel-theme", "fire-theme", "neon-theme"];
+
+const DEFAULT_OWNED = {
+    dog: false,
+    cloud: false,
+    moon: false,
+    star: false,
+    robot: false,
+    crystal: false,
+    sword: false,
+    crown: false,
+    rocket: false,
+    heart: false,
+    ghost: false,
+    sun: false,
+    music: false,
+    "pastel-theme": false,
+    "fire-theme": false,
+    "neon-theme": false
+};
+
+const SHOP_ITEMS = [
+    // WIDGETY
+    { id: "dog", name: "Smoczy towarzysz", cost: 30, type: "widget", icon: "🐉" },
+    { id: "cloud", name: "Chmura", cost: 20, type: "widget", icon: "☁️" },
+    { id: "moon", name: "Księżyc", cost: 20, type: "widget", icon: "🌙" },
+    { id: "star", name: "Gwiazda", cost: 20, type: "widget", icon: "⭐" },
+    { id: "robot", name: "Robot", cost: 25, type: "widget", icon: "🤖" },
+    { id: "crystal", name: "Kryształ", cost: 25, type: "widget", icon: "💎" },
+    { id: "sword", name: "Ogień", cost: 25, type: "widget", icon: "🔥" },
+    { id: "crown", name: "Korona", cost: 35, type: "widget", icon: "👑" },
+    { id: "rocket", name: "Rakieta", cost: 30, type: "widget", icon: "🚀" },
+    { id: "heart", name: "Serce", cost: 20, type: "widget", icon: "❤️" },
+    { id: "ghost", name: "Duch", cost: 25, type: "widget", icon: "👻" },
+    { id: "sun", name: "Słońce", cost: 20, type: "widget", icon: "☀️" },
+    { id: "music", name: "Muzyka", cost: 20, type: "widget", icon: "🎵" },
+
+    // MOTYWY
+    { id: "pastel-theme", name: "Pastelowy motyw", cost: 80, type: "theme", icon: "🎨" },
+    { id: "fire-theme", name: "Ognisty motyw", cost: 80, type: "theme", icon: "🔥" },
+    { id: "neon-theme", name: "Neonowy motyw", cost: 100, type: "theme", icon: "💜" }
+];
+
+// =========================
+// ELEMENTY DOM
+// =========================
+
+const coinsEl = document.getElementById("coinsCount");
+const taskList = document.getElementById("taskList");
+const taskInput = document.getElementById("taskInput");
+const streakEl = document.getElementById("streak");
+const shop = document.getElementById("shop");
+const shopCoinsInline = document.getElementById("shopCoinsInline");
+const shopItemsEl = document.getElementById("shopItems");
+
+const goalsPanel = document.getElementById("goalsPanel");
+const goalsList = document.getElementById("goalsList");
+const goalTitleInput = document.getElementById("goalTitle");
+const goalEmojiInput = document.getElementById("goalEmoji");
+const goalRewardInput = document.getElementById("goalReward");
+
+const statsPanel = document.getElementById("statsPanel");
+
+// =========================
+// POMOCNICZE
+// =========================
+
+function today() {
+    return new Date().toISOString().slice(0, 10);
+}
+
+function saveState() {
+    localStorage.setItem("coins", coins);
+    localStorage.setItem("tasks", JSON.stringify(tasks));
+    localStorage.setItem("owned", JSON.stringify(owned));
+    localStorage.setItem("history", JSON.stringify(history));
+    localStorage.setItem("streak", streak);
+    localStorage.setItem("lastDate", lastDate);
+    localStorage.setItem("goals", JSON.stringify(goals));
+    localStorage.setItem("currentTheme", currentTheme);
+}
+
+function loadState() {
+    coins = Number(localStorage.getItem("coins")) || 0;
+    tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+    owned = JSON.parse(localStorage.getItem("owned")) || { ...DEFAULT_OWNED };
+    history = JSON.parse(localStorage.getItem("history")) || {};
+    streak = Number(localStorage.getItem("streak")) || 0;
+    lastDate = localStorage.getItem("lastDate") || "";
+    goals = JSON.parse(localStorage.getItem("goals")) || [];
+    currentTheme = localStorage.getItem("currentTheme") || "dark-theme";
+}
+
+function updateCoins() {
+    coinsEl.textContent = coins;
+    shopCoinsInline.textContent = "Twoje monety: " + coins;
+}
+
+function updateStreak() {
+    streakEl.textContent = streak;
+}
+
+function applyTheme(theme) {
+    THEMES.forEach(t => document.body.classList.remove(t));
+    document.body.classList.add(theme);
+    currentTheme = theme;
+    saveState();
+}
+
+function handleStreak() {
+    const t = today();
+    if (!lastDate) {
+        streak = 1;
+    } else {
+        const diff = (new Date(t) - new Date(lastDate)) / 86400000;
+        if (diff === 1) streak++;
+        else if (diff > 1) streak = 1;
+    }
+    lastDate = t;
+    updateStreak();
+    saveState();
+}
+
+// =========================
+// TASKI
+// =========================
+
+function saveTasks() {
+    localStorage.setItem("tasks", JSON.stringify(tasks));
+}
+
+function renderTask(t, index) {
+    const task = document.createElement("div");
+    task.className = "task";
+    task.dataset.id = t.id;
+    if (t.done) task.classList.add("done");
+
+    const p = document.createElement("p");
+p.innerHTML = t.text;
+
+if (t.date || t.time) {
+    const dt = document.createElement("div");
+    dt.style.fontSize = "12px";
+    dt.style.opacity = "0.7";
+    dt.textContent = `${t.date || ""} ${t.time || ""}`;
+    p.appendChild(dt);
+}
+
+
+    const doneBtn = document.createElement("button");
+    doneBtn.textContent = "✓";
+
+    const delBtn = document.createElement("button");
+    delBtn.textContent = "🗑";
+
+    doneBtn.onclick = () => {
+        const was = t.done;
+        t.done = !t.done;
+
+        if (!was && t.done) {
+            const d = today();
+            const before = history[d] || 0;
+            history[d] = before + 1;
+            coins++;
+            if (before === 0) {
+                handleStreak();
+            } else {
+                saveState();
+            }
+            updateCoins();
+            updateStats();
+        } else if (was) {
+            coins = Math.max(0, coins - 1);
+            updateCoins();
+            saveState();
+        }
+
+        saveTasks();
+        loadTasks();
+    };
+
+    delBtn.onclick = () => {
+        tasks.splice(index, 1);
+        saveTasks();
+        loadTasks();
+    };
+
+    const wrap = document.createElement("div");
+    wrap.append(doneBtn, delBtn);
+
+    task.append(p, wrap);
+    taskList.appendChild(task);
+}
+
+function loadTasks() {
+    taskList.innerHTML = "";
+const sorted = [...tasks].sort((a, b) => {
+    // 1. Zadania niedokończone zawsze wyżej
+    if (a.done !== b.done) return a.done ? 1 : -1;
+
+    // 2. Jeśli oba mają datę — sortuj po dacie
+    if (a.date && b.date) {
+        const da = new Date(a.date + " " + (a.time || "00:00"));
+        const db = new Date(b.date + " " + (b.time || "00:00"));
+        return da - db;
+    }
+
+    // 3. Zadanie z datą wyżej niż bez daty
+    if (a.date) return -1;
+    if (b.date) return 1;
+
+    // 4. Jeśli oba bez daty — zostaw kolejność
+    return 0;
+});
+
+    sorted.forEach((t, i) => renderTask(t, i));
+}
+
+function addTask() {
+    const text = taskInput.value.trim();
+    const date = document.getElementById("taskDate").value;
+    const time = document.getElementById("taskTime").value;
+if (date && date < today()) {
+    alert("Nie możesz ustawić zadania na datę wcześniejszą niż dzisiaj!");
+    return;
+}
+
+    if (!text) return;
+
+    tasks.unshift({
+        id: crypto.randomUUID(),
+        text,
+        date: date || null,
+        time: time || null,
+        done: false
+    });
+
+    saveTasks();
+    loadTasks();
+
+    taskInput.value = "";
+    document.getElementById("taskDate").value = "";
+    document.getElementById("taskTime").value = "";
+}
+
+
+// =========================
+// SKLEP
+// =========================
+
+function openShop() {
+    renderShopItems();
+    shop.style.display = "flex";
+    updateCoins();
+}
+
+function closeShop() {
+    shop.style.display = "none";
+}
+
+function loadWidgets() {
+    Object.keys(owned).forEach(k => {
+        const el = document.getElementById(k);
+        if (el) el.style.display = owned[k] ? "block" : "none";
+    });
+}
+
+function buy(itemId, cost) {
+    if (owned[itemId]) {
+        alert("Masz już");
+        return;
+    }
+    if (coins < cost) {
+        alert("Za mało monet");
+        return;
+    }
+    coins -= cost;
+    owned[itemId] = true;
+    updateCoins();
+    saveState();
+    loadWidgets();
+}
+
+function buyTheme(themeId, cost) {
+    if (owned[themeId]) {
+        alert("Motyw już kupiony");
+        return;
+    }
+    if (coins < cost) {
+        alert("Za mało monet");
+        return;
+    }
+    coins -= cost;
+    owned[themeId] = true;
+    updateCoins();
+    applyTheme(themeId);
+    loadWidgets();
+}
+
+function renderShopItems() {
+    shopItemsEl.innerHTML = "";
+    SHOP_ITEMS.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "shop-item";
+
+        const title = document.createElement("h3");
+        title.textContent = `${item.icon} ${item.name}`;
+
+        const cost = document.createElement("p");
+        cost.textContent = `Cena: ${item.cost} 🪙`;
+
+        const status = document.createElement("p");
+        status.textContent = owned[item.id] ? "Kupione" : "Dostępne";
+
+        const btn = document.createElement("button");
+        btn.textContent = owned[item.id] ? "Masz już" : "Kup";
+        btn.disabled = owned[item.id];
+
+        btn.addEventListener("click", () => {
+            if (item.type === "theme") {
+                buyTheme(item.id, item.cost);
+            } else {
+                buy(item.id, item.cost);
+            }
+            renderShopItems();
+        });
+
+        card.append(title, cost, status, btn);
+        shopItemsEl.appendChild(card);
+    });
+}
+
+// =========================
+// RESET
+// =========================
+
+function resetAll() {
+    if (!confirm("Reset?")) return;
+
+    localStorage.clear();
+
+    coins = 0;
+    tasks = [];
+    history = {};
+    streak = 0;
+    lastDate = "";
+    goals = [];
+    owned = { ...DEFAULT_OWNED };
+    currentTheme = "dark-theme";
+
+    saveState();
+
+    applyTheme(currentTheme);
+    updateCoins();
+    updateStreak();
+    loadTasks();
+    loadWidgets();
+    updateStats();
+    renderGoals();
+    renderShopItems();
+}
+
+// =========================
+// STATYSTYKI
+// =========================
+
+function toggleStats() {
+    statsPanel.classList.toggle("open");
+}
+
+function updateStats() {
+    const d = today();
+    const now = new Date();
+
+    const todayCount = history[d] || 0;
+
+    let weekCount = 0;
+    for (let i = 0; i < 7; i++) {
+        const day = new Date(now);
+        day.setDate(now.getDate() - i);
+        const key = day.toISOString().slice(0, 10);
+        weekCount += history[key] || 0;
+    }
+
+    let monthCount = 0;
+    const month = d.slice(0, 7);
+    Object.keys(history).forEach(k => {
+        if (k.startsWith(month)) monthCount += history[k];
+    });
+
+    document.getElementById("stats-today").innerHTML = "<b>Dzisiaj</b><br>" + todayCount + " zadań";
+    document.getElementById("stats-week").innerHTML = "<b>W tym tygodniu</b><br>" + weekCount + " zadań";
+    document.getElementById("stats-month").innerHTML = "<b>W tym miesiącu</b><br>" + monthCount + " zadań";
+
+    const chart = document.getElementById("chart");
+    chart.innerHTML = "";
+
+    let max = 1;
+    Object.values(history).forEach(v => { if (v > max) max = v; });
+
+    for (let i = 6; i >= 0; i--) {
+        const day = new Date(now);
+        day.setDate(now.getDate() - i);
+        const key = day.toISOString().slice(0, 10);
+        const val = history[key] || 0;
+
+        const bar = document.createElement("div");
+        bar.className = "chart-bar";
+        const height = max ? (val / max) * 100 : 0;
+        bar.style.height = height + "%";
+
+        if (key === d) {
+            bar.classList.add("pulse");
+            bar.style.background = "linear-gradient(180deg,#4facfe,#00f2fe)";
+        }
+
+        const label = document.createElement("span");
+        label.textContent = key.slice(5); // MM-DD
+        bar.appendChild(label);
+
+        chart.appendChild(bar);
+    }
+}
+
+// =========================
+// CELE
+// =========================
+
+function toggleGoals() {
+    goalsPanel.classList.toggle("open");
+}
+
+function saveGoals() {
+    localStorage.setItem("goals", JSON.stringify(goals));
+}
+
+function addGoal() {
+    const title = goalTitleInput.value.trim();
+    const emoji = goalEmojiInput.value.trim() || "🎯";
+    const reward = Number(goalRewardInput.value) || 0;
+    const deadline = document.getElementById("goalDeadline").value;
+
+    if (!title) return;
+
+    // 🔒 BLOKADA DAT WCZEŚNIEJSZYCH NIŻ DZIŚ
+    if (deadline && deadline < today()) {
+        alert("Nie możesz ustawić celu na datę wcześniejszą niż dzisiaj!");
+        return;
+    }
+
+    const goal = {
+        id: crypto.randomUUID(),
+        title,
+        emoji,
+        reward,
+        deadline: deadline || null,
+        created: today(),
+        completed: false,
+        subgoals: []
+    };
+
+    goals.push(goal);
+    saveGoals();
+    renderGoals();
+
+    goalTitleInput.value = "";
+    goalEmojiInput.value = "";
+    goalRewardInput.value = "";
+    document.getElementById("goalDeadline").value = "";
+}
+
+
+function renderGoals() {
+    goalsList.innerHTML = "";
+
+    // Sortowanie
+    goals.sort((a, b) => {
+        if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        if (a.deadline && b.deadline) return new Date(a.deadline) - new Date(b.deadline);
+        if (a.deadline) return -1;
+        if (b.deadline) return 1;
+        return 0;
+    });
+
+    goals.forEach(goal => {
+        const card = document.createElement("div");
+        card.className = "goal-card";
+        if (goal.completed) card.classList.add("completed");
+
+        // HEADER
+        const header = document.createElement("div");
+        header.className = "goal-header";
+
+        const left = document.createElement("div");
+        left.style.display = "flex";
+        left.style.alignItems = "center";
+        left.style.gap = "6px";
+
+        const emojiSpan = document.createElement("span");
+        emojiSpan.className = "goal-emoji";
+        emojiSpan.textContent = goal.emoji;
+
+        const titleSpan = document.createElement("span");
+        titleSpan.className = "goal-title";
+        titleSpan.textContent = goal.title;
+
+        left.append(emojiSpan, titleSpan);
+
+        const rewardSpan = document.createElement("span");
+        rewardSpan.className = "goal-reward";
+        rewardSpan.textContent = `Nagroda: ${goal.reward} 🪙`;
+
+        header.append(left, rewardSpan);
+        card.appendChild(header);
+
+        // DEADLINE
+        if (goal.deadline) {
+            const time = getGoalTimeProgress(goal);
+
+            const deadlineInfo = document.createElement("div");
+            deadlineInfo.style.fontSize = "14px";
+            deadlineInfo.style.marginBottom = "6px";
+            deadlineInfo.style.opacity = "0.85";
+
+            if (time.left >= 0) {
+                deadlineInfo.textContent = `⏳ Do kiedy: ${goal.deadline} (pozostało ${time.left} dni)`;
+            } else {
+                deadlineInfo.textContent = `⚠️ Termin minął: ${goal.deadline}`;
+                deadlineInfo.style.color = "salmon";
+            }
+
+            card.appendChild(deadlineInfo);
+
+            // Pasek czasu
+            const timeBar = document.createElement("div");
+            timeBar.className = "goal-progress-bar";
+
+            const timeFill = document.createElement("div");
+            timeFill.className = "goal-progress-fill";
+            timeFill.style.width = time.percent + "%";
+
+            timeBar.appendChild(timeFill);
+            card.appendChild(timeBar);
+        }
+
+        // SUBGOALS PROGRESS
+        const progressBar = document.createElement("div");
+        progressBar.className = "goal-progress-bar";
+
+        const fill = document.createElement("div");
+        fill.className = "goal-progress-fill";
+
+        const totalSub = goal.subgoals.length || 1;
+        const doneSub = goal.subgoals.filter(s => s.done).length;
+        const percent = Math.round((doneSub / totalSub) * 100);
+
+        fill.style.width = percent + "%";
+        progressBar.appendChild(fill);
+
+        const progressText = document.createElement("div");
+        progressText.className = "goal-progress-text";
+        progressText.textContent = `${doneSub}/${totalSub} (${percent}%)`;
+
+        card.append(progressBar, progressText);
+
+        // SUBGOALS LIST
+        const subgoalsContainer = document.createElement("div");
+        subgoalsContainer.className = "subgoals";
+
+        goal.subgoals.forEach(sub => {
+            const tile = document.createElement("div");
+            tile.className = "subgoal-tile";
+
+            const leftSub = document.createElement("div");
+            leftSub.className = "subgoal-left";
+
+            const check = document.createElement("span");
+            check.className = "subgoal-check";
+            check.textContent = sub.done ? "✅" : "⬜";
+
+            const text = document.createElement("span");
+            text.className = "subgoal-text";
+            text.textContent = sub.text;
+            if (sub.done) text.classList.add("done");
+
+            leftSub.append(check, text);
+            tile.appendChild(leftSub);
+
+            tile.addEventListener("click", () => {
+                sub.done = !sub.done;
+
+                const total = goal.subgoals.length;
+                const doneNow = goal.subgoals.filter(s => s.done).length;
+
+                if (!goal.completed && total > 0 && doneNow === total) {
+                    goal.completed = true;
+                    coins += goal.reward;
+                    updateCoins();
+                }
+
+                saveGoals();
+                saveState();
+                renderGoals();
+            });
+
+            subgoalsContainer.appendChild(tile);
+        });
+
+        card.appendChild(subgoalsContainer);
+
+        // ADD SUBGOAL
+        const addSubWrap = document.createElement("div");
+        addSubWrap.className = "subgoal-add";
+
+        const subInput = document.createElement("input");
+        subInput.placeholder = "Dodaj mały krok...";
+
+        const subBtn = document.createElement("button");
+        subBtn.textContent = "+";
+
+        subBtn.addEventListener("click", () => {
+            const txt = subInput.value.trim();
+            if (!txt) return;
+            goal.subgoals.push({
+                id: crypto.randomUUID(),
+                text: txt,
+                done: false
+            });
+            subInput.value = "";
+            saveGoals();
+            renderGoals();
+        });
+
+        addSubWrap.append(subInput, subBtn);
+        card.appendChild(addSubWrap);
+
+        // DELETE BUTTON
+        const actions = document.createElement("div");
+        actions.className = "goal-actions";
+
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "Usuń cel";
+        delBtn.addEventListener("click", () => {
+            goals = goals.filter(g => g.id !== goal.id);
+            saveGoals();
+            renderGoals();
+        });
+
+        actions.appendChild(delBtn);
+        card.appendChild(actions);
+
+        goalsList.appendChild(card);
+    });
+}
+
+function daysBetween(a, b) {
+    return Math.floor((new Date(b) - new Date(a)) / 86400000);
+}
+
+function getGoalTimeProgress(goal) {
+    if (!goal.deadline) return null;
+
+    const total = daysBetween(goal.created, goal.deadline);
+    const passed = daysBetween(goal.created, today());
+    const left = daysBetween(today(), goal.deadline);
+
+    const percent = Math.min(100, Math.max(0, (passed / total) * 100));
+
+    return { total, passed, left, percent };
+}
+
+// =========================
+// MOTYWY – PRZEŁĄCZANIE
+// =========================
+
+function toggleTheme() {
+    const idx = THEMES.indexOf(currentTheme);
+    let nextIdx = (idx + 1) % THEMES.length;
+
+    // premium motywy tylko jeśli kupione
+    while (true) {
+        const candidate = THEMES[nextIdx];
+        if (
+            candidate === "dark-theme" ||
+            candidate === "light-theme" ||
+            owned[candidate]
+        ) {
+            applyTheme(candidate);
+            break;
+        }
+        nextIdx = (nextIdx + 1) % THEMES.length;
+    }
+}
+
+// =========================
+// ORBITA WIDGETÓW
+// =========================
+
+document.addEventListener("DOMContentLoaded", () => {
+    const widgets = document.querySelectorAll(".widget");
+    const count = widgets.length;
+    const ORBIT_DURATION = 20000;
+
+    function getEllipse() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        return {
+            rx: w * 0.42,
+            ry: h * 0.28
+        };
+    }
+
+    widgets.forEach((widget, i) => {
+        widget.dataset.angle = (360 / count) * i;
+    });
+
+    function animateOrbit(timestamp) {
+        const { rx, ry } = getEllipse();
+
+        widgets.forEach(widget => {
+            let angle = parseFloat(widget.dataset.angle);
+            const t = (timestamp % ORBIT_DURATION) / ORBIT_DURATION;
+            const currentAngle = angle + t * 360;
+            const rad = currentAngle * (Math.PI / 180);
+
+            const x = window.innerWidth / 2 + rx * Math.cos(rad);
+            const y = window.innerHeight / 2 + ry * Math.sin(rad);
+
+            widget.style.left = `${x}px`;
+            widget.style.top = `${y}px`;
+        });
+
+        requestAnimationFrame(animateOrbit);
+    }
+
+    requestAnimationFrame(animateOrbit);
+});
+
+// =========================
+// START APLIKACJI
+// =========================
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadState();
+    applyTheme(currentTheme);
+    updateCoins();
+    updateStreak();
+    loadTasks();
+    loadWidgets();
+    updateStats();
+    renderGoals();
+    renderShopItems();
+	document.getElementById("goalDeadline").min = today();
+	document.getElementById("taskDate").min = today();
+
+
+});
+</script>
+
+</body>
+</html>
